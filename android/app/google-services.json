@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "979365375971",
+    "project_id": "babystep-ff733",
+    "storage_bucket": "babystep-ff733.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:979365375971:android:1cb908dfd58d6b9209fad6",
+        "android_client_info": {
+          "package_name": "com.brightshotstudios"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "979365375971-j1vu1dbi41v6stf0bqbevfdggon14gju.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.brightshotstudios",
+            "certificate_hash": "8846c48bbead555021b8ae45aa52ec89477b73ce"
+          }
+        },
+        {
+          "client_id": "979365375971-e4m1a11fktesbvvotjln8am0aar7kped.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVnLs3yq9bgSICGG2lzuc5LlfmvjwQyto"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "979365375971-e4m1a11fktesbvvotjln8am0aar7kped.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

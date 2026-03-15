@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../cry_detector/presentation/cry_detector_screen.dart';
 import 'logs_screen.dart';
+import '../../wellbeing/presentation/wellbeing_screen.dart';
 
 class FunctionsScreen extends StatelessWidget {
   const FunctionsScreen({super.key});
@@ -30,11 +31,7 @@ class FunctionsScreen extends StatelessWidget {
                 title: 'Community',
                 description: 'Connect with other parents and share experiences',
               ),
-              _TabPlaceholder(
-                emoji: '💚',
-                title: 'Wellbeing',
-                description: 'Track your own mental and physical wellbeing',
-              ),
+              WellbeingScreen(),
               _TabPlaceholder(
                 emoji: '📅',
                 title: 'Timeline',

@@ -39,6 +39,8 @@ dependencies:
   # Auth
   google_sign_in: ^6.2.2
   local_auth: ^2.3.0
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
 
   # Utils
   crypto: ^3.0.6

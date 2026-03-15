@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -5,7 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 
-class PatternAlertsCard extends StatelessWidget {
+class PatternAlertsCard extends StatefulWidget {
   const PatternAlertsCard({
     super.key,
     required this.logs,
@@ -15,9 +16,41 @@ class PatternAlertsCard extends StatelessWidget {
   final List<Map<String, dynamic>> logs;
   final DateTime? babyBirthDate;
 
+  @override
+  State<PatternAlertsCard> createState() => _PatternAlertsCardState();
+}
+
+class _PatternAlertsCardState extends State<PatternAlertsCard> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get logs => widget.logs;
+  DateTime? get babyBirthDate => widget.babyBirthDate;
+
   // ---------------------------------------------------------------------------
   // Age helpers
   // ---------------------------------------------------------------------------
+
+  String _fmtMin(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h > 0 && m > 0) return '$h hour $m min';
+    if (h > 0) return '$h hour${h > 1 ? 's' : ''}';
+    return '$m min';
+  }
 
   int get _babyAgeMonths {
     if (babyBirthDate == null) return 6;
@@ -81,14 +114,28 @@ class PatternAlertsCard extends StatelessWidget {
       .length;
 
   double get _todaySleepMinutes {
+    final sleepLogs = _todayLogs.where((l) => l['type'] == 'sleep').toList();
+    // Sort oldest first
+    sleepLogs.sort((a, b) {
+      final ta = a['timestamp'] is Timestamp ? (a['timestamp'] as Timestamp).toDate() : DateTime(0);
+      final tb = b['timestamp'] is Timestamp ? (b['timestamp'] as Timestamp).toDate() : DateTime(0);
+      return ta.compareTo(tb);
+    });
     double total = 0;
-    for (final log in _todayLogs) {
-      if (log['type'] == 'sleep') {
-        final duration = log['duration'];
-        if (duration is num) {
-          total += duration.toDouble();
-        }
+    DateTime? asleepAt;
+    for (final log in sleepLogs) {
+      final ts = log['timestamp'];
+      final time = ts is Timestamp ? ts.toDate() : DateTime.now();
+      if (log['eventType'] == 'fellAsleep') {
+        asleepAt = time;
+      } else if (log['eventType'] == 'wokeUp' && asleepAt != null) {
+        total += time.difference(asleepAt).inMinutes;
+        asleepAt = null;
       }
+    }
+    // If still sleeping, count until now
+    if (asleepAt != null) {
+      total += DateTime.now().difference(asleepAt).inMinutes;
     }
     return total;
   }
@@ -153,26 +200,26 @@ class PatternAlertsCard extends StatelessWidget {
 
     // 3. Less sleep than usual
     if (_todaySleepMinutes < _avgSleepMinutes * 0.7) {
-      final todayH = (_todaySleepMinutes / 60).toStringAsFixed(1);
-      final avgH = (_avgSleepMinutes / 60).toStringAsFixed(1);
+      final todayStr = _fmtMin(_todaySleepMinutes.round());
+      final avgStr = _fmtMin(_avgSleepMinutes.round());
       alerts.add(_Alert(
         emoji: '\u{1F634}', // sleeping face
         title: 'Less sleep than usual',
-        description: 'Only ${todayH}h of sleep today vs ~${avgH}h average.',
+        description: 'Only $todayStr of sleep today vs ~$avgStr average.',
         color: AppColors.rose,
       ));
     }
 
     // 4. No diaper change for X hours
     if (_lastDiaperTime != null) {
-      final hoursSince =
-          now.difference(_lastDiaperTime!).inMinutes / 60.0;
-      if (hoursSince > 4) {
+      final diaperMinsSince = now.difference(_lastDiaperTime!).inMinutes;
+      if (diaperMinsSince > 240) {
+        final diaperStr = _fmtMin(diaperMinsSince);
         alerts.add(_Alert(
           emoji: '\u{1F9F7}', // safety pin
-          title: 'No diaper change for ${hoursSince.toStringAsFixed(1)}h',
+          title: 'No diaper change for $diaperStr',
           description:
-              'Last diaper change was over ${hoursSince.toStringAsFixed(1)} hours ago.',
+              'Last diaper change was $diaperStr ago.',
           color: AppColors.rose,
         ));
       }
@@ -180,16 +227,15 @@ class PatternAlertsCard extends StatelessWidget {
 
     // 5. No feeding for X hours (age-appropriate interval + 30 min)
     if (_lastFeedingTime != null) {
-      final minutesSince =
-          now.difference(_lastFeedingTime!).inMinutes.toDouble();
+      final feedMinsSince = now.difference(_lastFeedingTime!).inMinutes;
       final threshold = _feedingIntervalMinutes + 30;
-      if (minutesSince > threshold) {
-        final hours = (minutesSince / 60).toStringAsFixed(1);
+      if (feedMinsSince > threshold) {
+        final feedStr = _fmtMin(feedMinsSince);
         alerts.add(_Alert(
           emoji: '\u{23F0}', // alarm clock
-          title: 'No feeding for ${hours}h',
+          title: 'No feeding for $feedStr',
           description:
-              'Last feeding was ${hours}h ago. Consider offering a feed.',
+              'Last feeding was $feedStr ago. Consider offering a feed.',
           color: AppColors.rose,
         ));
       }

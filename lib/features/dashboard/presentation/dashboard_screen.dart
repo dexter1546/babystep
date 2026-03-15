@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_routes.dart';
@@ -14,6 +15,8 @@ import '../../growth/domain/growth_provider.dart';
 import '../../growth/presentation/growth_sheet.dart';
 import '../../../data/models/growth_entry.dart';
 import '../../../core/utils/who_growth.dart';
+import '../../medical/domain/medical_provider.dart';
+import '../../medical/data/models/medical_event.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -29,6 +32,14 @@ class DashboardScreen extends ConsumerWidget {
     final sleepMinutes = _calcSleepMinutes(logs);
     final sleepStart = _sleepStartTime(logs);
     final latestGrowth = ref.watch(latestGrowthProvider).valueOrNull;
+    final medicalEvents = ref.watch(medicalEventsProvider).valueOrNull ?? [];
+
+    // Find appointments happening tomorrow
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final tomorrowEnd = tomorrow.add(const Duration(days: 1));
+    final tomorrowEvents = medicalEvents.where((e) =>
+        e.dateTime.isAfter(tomorrow) && e.dateTime.isBefore(tomorrowEnd)).toList();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -45,6 +56,10 @@ class DashboardScreen extends ConsumerWidget {
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 if (baby != null) _BabyCard(baby: baby),
+                if (tomorrowEvents.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  ...tomorrowEvents.map((e) => _AppointmentBanner(event: e)),
+                ],
                 if (sleepStart != null) ...[
                   const SizedBox(height: 16),
                   _SleepingBanner(since: sleepStart),
@@ -120,6 +135,7 @@ class _SleepingBannerState extends ConsumerState<_SleepingBanner>
   late final AnimationController _ctrl;
   late final Animation<double> _glow;
   bool _stopping = false;
+  Timer? _ticker;
 
   @override
   void initState() {
@@ -131,10 +147,14 @@ class _SleepingBannerState extends ConsumerState<_SleepingBanner>
     _glow = Tween<double>(begin: 0.3, end: 1.0).animate(
       CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
     );
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _ctrl.dispose();
     super.dispose();
   }
@@ -699,6 +719,50 @@ class _BabyCard extends StatelessWidget {
     final months = (days / 30.44).floor();
     if (months < 24) return '$months months old';
     return '${months ~/ 12} years old';
+  }
+}
+
+// ── Appointment banner ────────────────────────────────────────────────────────
+
+class _AppointmentBanner extends StatelessWidget {
+  final MedicalEvent event;
+  const _AppointmentBanner({required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    final time = '${event.dateTime.hour.toString().padLeft(2, '0')}:${event.dateTime.minute.toString().padLeft(2, '0')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.rose.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.rose.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40, height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.rose.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Center(child: Text('📅', style: TextStyle(fontSize: 20))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Appointment tomorrow at $time · ${event.type.label}',
+                    style: AppTextStyles.labelSmall.copyWith(color: AppColors.rose, fontWeight: FontWeight.w700)),
+                Text(event.title, style: AppTextStyles.titleMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

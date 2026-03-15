@@ -8,6 +8,9 @@ import '../../../core/theme/theme_provider.dart';
 import '../../auth/domain/auth_provider.dart';
 import '../../app_lock/domain/lock_provider.dart';
 import '../../app_lock/presentation/pin_setup_screen.dart';
+import '../../../core/constants/app_admin.dart';
+import '../../notifications/domain/notification_service.dart';
+import '../../notifications/presentation/notification_settings_sheet.dart';
 import '../../parent_sync/presentation/sync_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -83,18 +86,11 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => showSyncSheet(context),
                 ),
                 _SettingsTile(
-                  icon: FontAwesomeIcons.userNurse,
-                  iconColor: AppColors.rose,
-                  title: 'Health visitor',
-                  subtitle: 'Connect with your nurse',
-                  onTap: () {},
-                ),
-                _SettingsTile(
                   icon: FontAwesomeIcons.bell,
                   iconColor: AppColors.honey,
                   title: 'Notifications',
                   subtitle: 'Reminders & alerts',
-                  onTap: () {},
+                  onTap: () => showNotificationSettingsSheet(context),
                 ),
                 _SettingsTile(
                   icon: FontAwesomeIcons.lock,
@@ -183,6 +179,49 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+
+            // Dev section — only visible to admin
+            if (isAdmin(user?.email)) ...[
+              const SizedBox(height: 24),
+              _SectionHeader('Developer'),
+              const SizedBox(height: 8),
+              _SettingsGroup(
+                children: [
+                  _SettingsTile(
+                    icon: FontAwesomeIcons.bug,
+                    iconColor: AppColors.honey,
+                    title: 'Test notification',
+                    subtitle: 'Send a test push now',
+                    onTap: () async {
+                      final service = ref.read(notifServiceProvider);
+                      await service.showNow(
+                        title: 'Test notification 🔔',
+                        body: 'If you see this, notifications work!',
+                      );
+                    },
+                  ),
+                  _SettingsTile(
+                    icon: FontAwesomeIcons.clock,
+                    iconColor: AppColors.mint,
+                    title: 'Test scheduled (10 sec)',
+                    subtitle: 'Feeding reminder in 10 seconds',
+                    onTap: () async {
+                      final service = ref.read(notifServiceProvider);
+                      await service.init();
+                      await service.showNow(
+                        title: 'Scheduled in 10s ⏱️',
+                        body: 'You will get a feeding reminder shortly.',
+                      );
+                      await Future.delayed(const Duration(seconds: 10));
+                      await service.showNow(
+                        title: 'Feeding reminder 🍼',
+                        body: 'It might be time for the next feeding.',
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
